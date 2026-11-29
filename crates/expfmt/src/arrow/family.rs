@@ -517,7 +517,6 @@ impl FamilyAssembly {
                 let idx = self.groups.len();
                 self.groups.push(PendingDpGroup::new(attr_start, attr_len));
                 self.group_buckets.insert_at(slot, hash, idx as u32);
-                self.group_buckets.grow_if_needed(self.groups.len());
                 self.last_group_idx = Some(idx);
                 idx
             }

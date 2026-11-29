@@ -132,7 +132,6 @@ impl StringInterner {
                 self.bytes.extend_from_slice(raw);
                 self.offsets.push(next_offset);
                 self.buckets.insert_at(slot, hash, id);
-                self.buckets.grow_if_needed(self.len());
                 Some(id)
             }
         }
@@ -174,7 +173,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fx_hash_spreads_8_byte_ids_differing_only_in_trailing_bytes() {
+    fn hash_bytes_spreads_8_byte_ids_differing_only_in_trailing_bytes() {
         let mut interner = StringInterner::with_capacity(4096, 4096 * 8);
         let mask = interner.buckets.slot_count() - 1;
         let mut initial_slots = HashSet::with_capacity(4096);

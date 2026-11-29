@@ -133,7 +133,15 @@ const fn bucket_capacity_for_len(len: usize) -> usize {
 pub(super) enum Probe {
     /// Occupied slot whose fingerprint matched and whose payload passed the caller's equality test.
     Hit(u32),
-    /// First vacant slot for this fingerprint. Invalid after [`IndexTable::grow_if_needed`] grows.
+    /// First vacant slot for this fingerprint, to be passed to [`IndexTable::insert_at`].
+    ///
+    /// The index belongs to the one table it was probed from and survives only until that table
+    /// is next mutated. [`IndexTable::insert_at`] (which may grow), [`IndexTable::insert_new`],
+    /// [`IndexTable::clear`], and [`IndexTable::ensure_allocated`] when it allocates all
+    /// invalidate it; probe again afterwards. Nothing in the type ties a slot to its table, so
+    /// passing one to a different `IndexTable` is a bug the compiler cannot catch: it can
+    /// overwrite a live entry, which [`IndexTable::insert_at`] only catches under
+    /// `debug_assertions`.
     Vacant(usize),
 }
 
@@ -141,27 +149,40 @@ pub(super) enum Probe {
 ///
 /// Capacity is `0` or at least [`MIN_SLOTS`] and always a power of two. Vacant slots use
 /// [`EMPTY_ID`]. Linear probing. Grows at a 70% load factor.
+///
+/// The table counts its own occupied slots and grows itself on insert, so the load factor
+/// holds without callers tracking it. That keeps the linear probe in [`Self::probe`]
+/// terminating: a vacant slot always exists, so the scan cannot wrap forever.
 #[derive(Default)]
 pub(super) struct IndexTable {
     slots: Vec<Slot>,
+    /// Slots holding a payload. Always strictly below `slots.len()` once allocated.
+    occupied: usize,
 }
 
 impl IndexTable {
     pub(super) const fn new() -> Self {
-        Self { slots: Vec::new() }
+        Self {
+            slots: Vec::new(),
+            occupied: 0,
+        }
     }
 
     /// Allocates a table sized for `entries` payloads at under 70% load, and at least 16 slots.
+    ///
+    /// Under-sizing is not fatal: [`Self::insert_new`] grows when it runs out of room.
     pub(super) fn with_capacity_for(entries: usize) -> Self {
         let cap = bucket_capacity_for_len(entries).max(MIN_SLOTS);
         Self {
             slots: vec![Slot::EMPTY; cap],
+            occupied: 0,
         }
     }
 
     /// Marks every slot vacant without releasing the slot buffer.
     pub(super) fn clear(&mut self) {
         self.slots.fill(Slot::EMPTY);
+        self.occupied = 0;
     }
 
     /// Returns `true` when no slot buffer has been allocated.
@@ -207,9 +228,13 @@ impl IndexTable {
     /// Probes for `hash`. `eq` is consulted only after the stored fingerprint matches.
     ///
     /// The table must already be allocated ([`Self::ensure_allocated`] or [`Self::with_capacity_for`]).
+    ///
+    /// The scan terminates because the table keeps at least one slot vacant; see
+    /// [`IndexTable`].
     #[inline]
     pub(super) fn probe(&self, hash: u32, mut eq: impl FnMut(u32) -> bool) -> Probe {
         debug_assert!(!self.slots.is_empty());
+        debug_assert!(self.occupied < self.slots.len());
         let mask = self.slots.len() - 1;
         let mut slot = (hash as usize) & mask;
         loop {
@@ -224,31 +249,46 @@ impl IndexTable {
         }
     }
 
-    /// Writes `id` into a [`Probe::Vacant`] slot. `id` must not be [`EMPTY_ID`].
+    /// Writes `id` into a [`Probe::Vacant`] slot, growing afterwards if that crossed the load
+    /// factor. `id` must not be [`EMPTY_ID`].
+    ///
+    /// `slot` must come from this same table's most recent [`Self::probe`], with no intervening
+    /// mutation of this table. See [`Probe::Vacant`].
     #[inline]
     pub(super) fn insert_at(&mut self, slot: usize, hash: u32, id: u32) {
         debug_assert_ne!(id, EMPTY_ID);
         debug_assert_eq!(self.slots[slot].id, EMPTY_ID);
         self.slots[slot] = Slot { hash, id };
+        self.occupied += 1;
+        self.grow_if_needed();
     }
 
-    /// Inserts a payload known to be absent. The table must already have a vacant slot.
+    /// Inserts a payload known to be absent, growing when the table has no room.
+    ///
+    /// For bulk rebuilds, where the caller has already proved every key is distinct and sized
+    /// the table with [`Self::with_capacity_for`]. An under-sized table costs a rehash here
+    /// rather than failing.
     #[inline]
     pub(super) fn insert_new(&mut self, hash: u32, id: u32) {
         debug_assert_ne!(id, EMPTY_ID);
-        debug_assert!(!self.slots.is_empty());
+        // Grow first so the scan below always finds a vacancy. One doubling is always enough:
+        // it takes the post-insert load to at most 35%.
+        if (self.occupied + 1) * 10 >= self.slots.len() * 7 {
+            self.grow();
+        }
         let mask = self.slots.len() - 1;
         let mut slot = (hash as usize) & mask;
         while self.slots[slot].id != EMPTY_ID {
             slot = (slot + 1) & mask;
         }
         self.slots[slot] = Slot { hash, id };
+        self.occupied += 1;
     }
 
-    /// Doubles the table when `occupied * 10 >= slots * 7`.
+    /// Doubles the table when occupancy reached 70% of the slots.
     #[inline]
-    pub(super) fn grow_if_needed(&mut self, occupied: usize) {
-        if occupied * 10 >= self.slots.len() * 7 {
+    fn grow_if_needed(&mut self) {
+        if self.occupied * 10 >= self.slots.len() * 7 {
             self.grow();
         }
     }
@@ -292,7 +332,6 @@ mod tests {
                 Probe::Hit(id) => panic!("unexpected hit {id} while inserting {i}"),
                 Probe::Vacant(slot) => table.insert_at(slot, hash, i),
             }
-            table.grow_if_needed((i as usize) + 1);
         }
         assert!(table.slot_count() > MIN_SLOTS);
         for i in 0..100u32 {
@@ -310,5 +349,44 @@ mod tests {
         rebuilt.clear();
         assert!(!rebuilt.is_empty());
         assert_eq!(rebuilt.find(key(0), |_| true), None);
+    }
+
+    /// An under-sized `with_capacity_for` must not wedge `insert_new`'s linear scan. This is
+    /// the `compact()` shape: the table is sized from a count that undershoots the inserts.
+    #[test]
+    fn insert_new_grows_when_capacity_undershoots_the_inserts() {
+        let mut table = IndexTable::with_capacity_for(1);
+        let n = table.slot_count() as u32 * 4;
+        for i in 0..n {
+            table.insert_new(key(i), i);
+        }
+        for i in 0..n {
+            assert_eq!(table.find(key(i), |id| id == i), Some(i));
+        }
+    }
+
+    /// Both insert paths must leave a vacant slot, or `probe` would scan forever.
+    #[test]
+    fn inserts_keep_the_table_below_full() {
+        for bulk in [false, true] {
+            let mut table = IndexTable::with_capacity_for(1);
+            for i in 0..500u32 {
+                if bulk {
+                    table.insert_new(key(i), i);
+                } else {
+                    let hash = key(i);
+                    match table.probe(hash, |id| id == i) {
+                        Probe::Hit(id) => panic!("unexpected hit {id}"),
+                        Probe::Vacant(slot) => table.insert_at(slot, hash, i),
+                    }
+                }
+                assert!(
+                    table.occupied < table.slot_count(),
+                    "table full at {i} (bulk={bulk}): probe would not terminate"
+                );
+            }
+            // A miss on a well-populated table must still return, not spin.
+            assert_eq!(table.find(key(u32::MAX), |_| false), None);
+        }
     }
 }

@@ -947,7 +947,6 @@ impl StalenessTracker {
             seen_state,
         ));
         self.series_buckets.insert_at(slot, hash, series_idx);
-        self.series_buckets.grow_if_needed(self.series.len());
         Ok(())
     }
 
@@ -996,7 +995,6 @@ impl StalenessTracker {
             len: attr_len,
         });
         self.attr_set_buckets.insert_at(slot, hash, attr_set_id);
-        self.attr_set_buckets.grow_if_needed(self.attr_sets.len());
         Ok(attr_set_id)
     }
 
@@ -1130,7 +1128,6 @@ impl StalenessTracker {
             current_batch_id: current_family.batch_id,
         });
         self.family_buckets.insert_at(slot, hash, family_idx);
-        self.family_buckets.grow_if_needed(self.families.len());
         current_family.tracker_family_idx = Some(family_idx);
         Ok(family_idx)
     }
