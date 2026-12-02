@@ -252,6 +252,11 @@ impl<'a> ProtobufParser<'a> {
         Ok(())
     }
 
+    /// Labels of the current sample, borrowing the decoded family and parser scratch.
+    pub(crate) fn sample_labels(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.label_order.iter().map(|&index| self.label_at(index))
+    }
+
     fn label_count(&self) -> usize {
         1 + self.metric().label.len() + usize::from(self.magic_label.is_some())
     }

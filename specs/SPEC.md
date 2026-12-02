@@ -64,7 +64,7 @@ Decoding is split into three chained layers so streaming callers pay zero per-sa
 
 ### Layer 0: Zero-copy streaming parser
 
-Modeled on Prometheus's [`model/textparse.Parser`](https://github.com/prometheus/prometheus/blob/main/model/textparse/interface.go), the low-level parser advances entry-by-entry over a byte slice without allocating per sample. It is internal to the crate; the Arrow and `dto` decoders are the public API:
+Modeled on Prometheus's [`model/textparse.Parser`](https://github.com/prometheus/prometheus/blob/main/model/textparse/interface.go), the low-level parser advances entry-by-entry over a byte slice. The parser trait and its implementations are internal to the crate. The public `protobuf::ProtobufSamples` adapter (`dto` feature) borrows one scalar or native histogram sample at a time, including float histograms, without Arrow. The cursor returns the first decode error once, then ends. The protobuf parser still decodes one full family at a time:
 
 ```rust
 pub enum Entry {
