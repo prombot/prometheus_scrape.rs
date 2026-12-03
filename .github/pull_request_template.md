@@ -1,6 +1,19 @@
-Closes #
+<!--
+    - Please give your PR a title in the form "area: short description". For example "parse: add OpenMetrics 1.0 parser".
 
-<!-- What changes for users of the crate, in two or three sentences. -->
+    - Please sign CNCF's Developer Certificate of Origin and sign-off your commits by adding the -s / --signoff flag to `git commit`. See https://github.com/apps/dco for more information.
+
+    - If the PR adds or changes a behaviour or fixes a bug of a public API it would need a test that fails without the change.
+
+    - Performance improvements would need a benchmark to prove it. See AGENTS.md for the benchmark format.
+
+    - Go is the reference. See AGENTS.md before you port Go code.
+ -->
+
+#### Which issue(s) does the PR fix:
+<!--
+Usage: `Fixes #<issue number>`, or `Fixes (paste link of issue)`.
+-->
 
 <details>
 <summary>Intentional differences from Go</summary>
@@ -9,16 +22,28 @@ Closes #
 
 </details>
 
-## Commands I ran
-
+#### Commands I ran
 <!-- Commands and results, including what you did not run and why. -->
 
-## Tests
-
+#### Tests
 <!-- Upstream Go tests ported or skipped. Negative controls: which test fails without the change. cargo mutants survivors, if any. -->
 
-## Benchmarks
-
-<!-- Raw benchstat output with links to the before and after commits. Delete this section if the change does not touch a hot path. -->
+#### Benchmarks
+<!-- Raw benchstat output with links to the before and after commits. Write NONE if the change does not touch a hot path. -->
 
 - [ ] `specs/SPEC.md` is updated, or the change does not affect it.
+
+#### Release notes for end users (**ALL** commits must be considered).
+*Reviewers should verify clarity and quality.*
+
+<!--
+Write NONE only if there is no user-facing change.
+
+Otherwise use one of: [FEATURE] [ENHANCEMENT] [PERF] [BUGFIX] [SECURITY] [CHANGE]
+Following the pattern `[TYPE] Component: description.`
+
+Example: [FEATURE] parse: Add OpenMetrics 2.0 parser.
+-->
+```release-notes
+
+```
