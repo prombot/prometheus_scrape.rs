@@ -26,6 +26,8 @@ Do not use Rust language or std features newer than `rust-version` in `Cargo.tom
 
 [specs/SPEC.md](specs/SPEC.md) is the specification contract for `scrape.rs` (`prometheus-expfmt`, `prometheus-relabel`, and `prometheus-scrape-manager`). If you change behavior the spec describes, update the spec in the same PR.
 
+Read the spec sections your change touches before you write code. Describe behavior that does not exist yet in the future tense and link its issue.
+
 ## Test data
 
 Do not edit files under `testdata/` by hand. They are generated from the Go modules pinned in `tests/go-harness/go.mod`. To regenerate them (requires Go):
@@ -38,9 +40,41 @@ CI regenerates them and fails if `git diff --exit-code testdata` shows a change.
 
 ## Go is the reference
 
-The Go code in `prometheus/prometheus` (`model/textparse`) and `prometheus/common` (`expfmt`) is the reference. Expected outputs in `testdata/` come from running the Go parsers. If Rust and Go disagree, fix the Rust code, not the fixture.
+The Go code in `prometheus/prometheus` and `prometheus/common`, at the versions pinned in `tests/go-harness/go.mod`, is the reference for every crate: parsing, relabeling, discovery, HTTP config, and scraping. Expected outputs in `testdata/` come from running the Go code. If Rust and Go disagree, fix the Rust code, not the fixture.
 
 If Rust must differ from Go on purpose, explain each difference in the PR body with a permalink to the Go code.
+
+When you port Go code:
+
+- Link the Go source at the pinned tag (for example `prometheus/prometheus/blob/v0.315.1/...`), never `main`.
+- Port or extract every `Test*` in the matching upstream `_test.go`. List the ones you skip, and why, in the PR body.
+- Do not add validation that Go does not do. A config Prometheus accepts must not fail here.
+- Match Go error text where callers or users can see it.
+- Translate Go sentinels (`0`, `""`, `nil`) to `Option`. Do not copy them.
+- Test the inputs where past ports differed from Go: non-ASCII and Unicode text, NaN and ±Inf, `i64`/`u64` bounds, empty and missing collections, empty label names and values, and IPv6 zones and IPv4-mapped addresses.
+- Go harness extractors fail loudly on errors. They never skip a case silently.
+
+## Tests
+
+- Every new branch needs a test that fails when you remove the branch. Before you open a PR that touches parsing or decoding, run [`cargo-mutants`](https://mutants.rs/in-diff.html) on your diff. Fix each surviving mutant, or say in the PR body why it is equivalent:
+
+  ```sh
+  git diff origin/main > mutants.diff
+  cargo mutants --in-diff mutants.diff -p prometheus-expfmt
+  ```
+- Prove each fix with a negative control: the test fails without the change and passes with it.
+
+## API and dependencies
+
+- New items are private or `pub(crate)` by default. Make an item `pub` only when a caller outside the crate needs it now.
+- Public enums that may grow get `#[non_exhaustive]`.
+- Do not add types, variants, or options nobody uses yet. Delete what nothing builds or reads.
+- Offer one way to read each public value, not both public fields and getters.
+- Bench-only exports go behind an opt-in `__bench` feature and `required-features`, not a public module.
+- Search `crates/*` for an existing helper before you write a new one.
+- Do not add a dependency for small or frozen logic. If you add one, justify it in the PR body.
+- Network calls always have a timeout. Pool and backpressure waits stay outside `scrape_timeout`.
+- Use `NOTE:` or `TODO(#<issue>)` in comments. Do not leave tool or agent markers.
 
 ## Performance and benchmarks
 
@@ -50,9 +84,15 @@ If Rust must differ from Go on purpose, explain each difference in the PR body w
 - Always output benchmark results in raw `benchstat` format in the PR body and review comments, and always include links to the exact `before` and `after` commits that the benchmark refers to. Rerun benchmarks and update the commit links whenever addressing review comments that touch benchmarked code or benchmarks.
 - If a subset of benchmark results shows a regression, address it or explain in the PR body why that case is not important.
 - Reuse allocations in hot paths where possible, such as `Vec::clear`, scratch buffers, and interner arenas. When reusing buffers exposed through APIs or traits, document lifetime and copy requirements on the trait or type definition.
+- Objects that are expensive to build, such as HTTP clients, TLS configs, decoders, and compiled regexes, live as long as their owner. Do not rebuild them per scrape or per request.
+- Do not scan input-sized collections linearly inside a loop over the same input. Add a test with a large adversarial input, for example 40k labels.
+- A benchmark measures what its name says. A `mode=` value calls the API it names, modes you compare do the same output work, and every result goes through `std::hint::black_box`. Async benchmarks include a sink that awaits.
 
 ## Commits and PRs
 
 - Sign off every commit with `git commit -s` (DCO).
 - PR titles use `<area>: <summary>`, for example `parse: add OpenMetrics 1.0 parser`.
 - Link the GitHub issue the PR closes.
+- Fill in every section of [.github/pull_request_template.md](.github/pull_request_template.md).
+- Keep the PR to one scope. Open follow-ups as separate PRs.
+- Every claim in the PR body must match the diff.
