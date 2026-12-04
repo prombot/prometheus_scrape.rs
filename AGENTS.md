@@ -51,7 +51,7 @@ When you port Go code:
 - Link the Go source at the pinned tag (for example `prometheus/prometheus/blob/v0.315.1/...`), never `main`.
 - Port or extract every `Test*` in the matching upstream `_test.go`. List the ones you skip, and why, in the PR body.
 - Do not add validation that Go does not do. A config Prometheus accepts must not fail here.
-- Match Go error text where callers or users can see it.
+- Use typed `thiserror` errors for public APIs. Match Go error text only where compliance tests assert the message, such as config validation and `testdata/om2errors`.
 - Translate Go sentinels (`0`, `""`, `nil`) to `Option`. Do not copy them.
 - Test the inputs where past ports differed from Go: non-ASCII and Unicode text, NaN and ±Inf, `i64`/`u64` bounds, empty and missing collections, empty label names and values, and IPv6 zones and IPv4-mapped addresses.
 - Go harness extractors fail loudly on errors. They never skip a case silently.
