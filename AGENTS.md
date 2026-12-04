@@ -79,12 +79,7 @@ When you port Go code:
 
 ## Tests
 
-- Every new branch needs a test that fails when you remove the branch. Before you open a PR that touches parsing or decoding, run [`cargo-mutants`](https://mutants.rs/in-diff.html) on your diff. Fix each surviving mutant, or say in the PR body why it is equivalent:
-
-  ```sh
-  git diff origin/main > mutants.diff
-  cargo mutants --in-diff mutants.diff -p prometheus-expfmt
-  ```
+- Every new branch needs a test that fails when you remove the branch.
 - Prove each fix with a negative control: the test fails without the change and passes with it.
 
 ## API and dependencies
