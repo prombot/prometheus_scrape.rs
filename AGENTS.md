@@ -90,7 +90,7 @@ When you port Go code:
 - Offer one way to read each public value, not both public fields and getters.
 - Bench-only exports go in a `#[cfg(feature = "__bench")] #[doc(hidden)] pub mod __bench` behind an opt-in `__bench` feature and `required-features`, not an unconditional public module.
 - Search `crates/*` for an existing helper before you write a new one.
-- Do not add a dependency for small or frozen logic. If you add one, justify it in the PR body.
+- Do not add dependencies for trivial glue code. Prefer small audited crates over hand-rolled crypto, hashing, or encoding. Justify any new dependency in the PR body.
 - Network calls always have a timeout. Pool and backpressure waits stay outside `scrape_timeout`.
 - Use `NOTE:` or `TODO(#<issue>)` in comments. Do not leave tool or agent markers.
 
