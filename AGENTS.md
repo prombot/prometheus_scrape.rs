@@ -40,7 +40,9 @@ CI regenerates them and fails if `git diff --exit-code testdata` shows a change.
 
 ## Go is the reference
 
-The Go code in `prometheus/prometheus` and `prometheus/common`, at the versions pinned in `tests/go-harness/go.mod`, is the reference for every crate: parsing, relabeling, discovery, HTTP config, and scraping. Expected outputs in `testdata/` come from running the Go code. If Rust and Go disagree, fix the Rust code, not the fixture.
+The Go code in `prometheus/prometheus` and `prometheus/common`, at the versions pinned in `tests/go-harness/go.mod`, is the reference for Prometheus protocol and config semantics: parsing, relabeling, discovery, HTTP config, and scrape config. Go is not the reference for Arrow/OTAP decoding in `crates/expfmt/src/arrow`, which follows [`open-telemetry/otel-arrow`](https://github.com/open-telemetry/otel-arrow), or for the bounded scrape scheduling and memory pools in [specs/SPEC.md](specs/SPEC.md#bounded-scrape-scheduling-and-memory-pools).
+
+Expected outputs in `testdata/` come from the Go code. Most come from running it, and `testdata/config_expected` is extracted from the Go test source. If Rust and Go disagree, fix the Rust code, not the fixture.
 
 If Rust must differ from Go on purpose, explain each difference in the PR body with a permalink to the Go code.
 
