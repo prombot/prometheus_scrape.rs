@@ -104,7 +104,7 @@ When you port Go code:
 - Reuse allocations in hot paths where possible, such as `Vec::clear`, scratch buffers, and interner arenas. When reusing buffers exposed through APIs or traits, document lifetime and copy requirements on the trait or type definition.
 - Objects that are expensive to build, such as HTTP clients, TLS configs, decoders, and compiled regexes, live as long as their owner. Do not rebuild them per scrape or per request.
 - Do not scan input-sized collections linearly inside a loop over the same input. Add a test with a large adversarial input, for example 40k labels.
-- A benchmark measures what its name says. A `mode=` value calls the API it names, modes you compare do the same output work, and every result goes through `std::hint::black_box`. Async benchmarks include a sink that awaits.
+- A benchmark measures what its name says. A `mode=` or `op=` named after an API calls it directly, modes you compare do the same output work, and every result goes through `std::hint::black_box`. Benchmarks for sink-based async APIs include a sink that awaits.
 
 ## Commits and PRs
 
