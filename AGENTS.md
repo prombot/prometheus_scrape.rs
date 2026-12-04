@@ -54,7 +54,7 @@ When you port Go code:
 - Use typed `thiserror` errors for public APIs. Match Go error text only where compliance tests assert the message, such as config validation and `testdata/om2errors`.
 - In Rust APIs and parsed events, translate Go sentinels (`0`, `""`, `nil`) to `Option`. YAML config structs may keep Go zero defaults where omitted and zero mean the same thing.
 - Test the inputs where past ports differed from Go: non-ASCII and Unicode text, NaN and ±Inf, `i64`/`u64` bounds, empty and missing collections, empty label names and values, and IPv6 zones and IPv4-mapped addresses.
-- Go harness extractors fail loudly on errors. They never skip a case silently.
+- Make Go harness extractors fail on any error or unexpected input, and never skip a case silently. Do not copy the silent helpers in `tests/go-harness/config_expected.go`: it skips unexpected AST nodes, and `evalStringLiteral` returns `""` on errors.
 
 ## Tests
 
