@@ -10,9 +10,14 @@
     - Go is the reference. See AGENTS.md before you port Go code.
  -->
 
+#### What this PR changes
+<!-- What changes for users of the crate and why, in two or three sentences. Justify any new dependency here. -->
+
 #### Which issue(s) does the PR fix:
 <!--
-Usage: `Fixes #<issue number>`, or `Fixes (paste link of issue)`.
+Usage: `Fixes #<issue number>` closes the issue when the PR merges.
+Use `Part of #<issue number>` when the PR covers only part of a tracking issue, so the issue stays open.
+Write `None` if there is no issue.
 -->
 
 <details>
