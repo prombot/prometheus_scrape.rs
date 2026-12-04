@@ -88,7 +88,7 @@ When you port Go code:
 - Public enums that may grow get `#[non_exhaustive]`.
 - Do not add types, variants, or options nobody uses yet. Delete what nothing builds or reads.
 - Offer one way to read each public value, not both public fields and getters.
-- Bench-only exports go behind an opt-in `__bench` feature and `required-features`, not a public module.
+- Bench-only exports go in a `#[cfg(feature = "__bench")] #[doc(hidden)] pub mod __bench` behind an opt-in `__bench` feature and `required-features`, not an unconditional public module.
 - Search `crates/*` for an existing helper before you write a new one.
 - Do not add a dependency for small or frozen logic. If you add one, justify it in the PR body.
 - Network calls always have a timeout. Pool and backpressure waits stay outside `scrape_timeout`.
