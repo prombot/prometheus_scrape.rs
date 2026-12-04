@@ -115,7 +115,7 @@ pub struct Histogram<C, B> {
     pub custom_values: Vec<f64>,
 }
 
-/// Native histogram value returned by [`Parser::histogram`].
+/// Borrowed native histogram value.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HistogramRef<'h> {
     /// Integer counts, Go's `*histogram.Histogram`.
