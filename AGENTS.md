@@ -111,6 +111,6 @@ When you port Go code:
 - Sign off every commit with `git commit -s` (DCO).
 - PR titles use `<area>: <summary>`, for example `parse: add OpenMetrics 1.0 parser`.
 - Link the GitHub issue the PR closes.
-- Fill in every section of [.github/pull_request_template.md](.github/pull_request_template.md).
+- Use [.github/pull_request_template.md](.github/pull_request_template.md) and fill in every applicable section.
 - Keep the PR to one scope. Open follow-ups as separate PRs.
 - Every claim in the PR body must match the diff.

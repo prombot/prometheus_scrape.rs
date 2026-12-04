@@ -26,7 +26,7 @@ Usage: `Fixes #<issue number>`, or `Fixes (paste link of issue)`.
 <!-- Commands and results, including what you did not run and why. -->
 
 #### Tests
-<!-- Upstream Go tests ported or skipped. Negative controls: which test fails without the change. -->
+<!-- Upstream Go tests ported or skipped. Negative controls: which test fails without the change. Write NONE if the change has no code, for example docs or CI. -->
 
 #### Benchmarks
 <!-- Raw benchstat output with links to the before and after commits. Write NONE if the change does not touch a hot path. -->
